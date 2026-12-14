@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>入社試験｜漢字・読みがなテスト</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .target-word {
+      text-decoration: underline;
+      text-decoration-color: #4f46e5;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 4px;
+      font-weight: 600;
+      color: #1e293b;
+    }
+    .inline-answer-input {
+      min-width: 7.5rem;
+      max-width: 11.5rem;
+      transition: all 0.15s ease;
+    }
+    .inline-answer-input:focus {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2);
+    }
+    @media (max-width: 640px) {
+      .inline-answer-input {
+        min-width: 6.5rem;
+        max-width: 9.5rem;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- ==================== 1. ログインページ（初期画面） ==================== -->
+  <div id="loginPage" class="min-h-screen flex items-center justify-center px-4 py-10">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <!-- タイトルエリア -->
+      <div class="p-6 sm:p-7 border-b border-slate-100 text-center">
+        <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">漢字・読みがなテスト</h1>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1">ログイン種別を選択してください</p>
+
+        <!-- タブ切替 -->
+        <div class="mt-5 grid grid-cols-2 bg-slate-100 p-1 rounded-xl">
+          <button id="tabExamineeBtn" type="button" class="py-2 text-xs sm:text-sm font-semibold rounded-lg bg-white text-indigo-700 shadow-sm transition">
+            受験者ログイン
+          </button>
+          <button id="tabAdminBtn" type="button" class="py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">
+            管理者ログイン
+          </button>
+        </div>
+      </div>
+
+      <!-- 受験者ログインフォーム -->
+      <form id="examineeLoginForm" class="p-6 sm:p-7 space-y-4">
+        <div>
+          <label for="loginExamineeName" class="block text-xs font-semibold text-slate-700 mb-1.5">
+            氏名 <span class="text-rose-600">*</span>
+          </label>
+          <input
+            id="loginExamineeName"
+            type="text"
+            placeholder="例：山田 太郎"
+            autocomplete="name"
+            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
+          />
+        </div>
+        <p id="examineeLoginError" class="hidden text-xs font-medium text-rose-600"></p>
+        <button type="submit" class="w-full py-2.5 text-sm font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition">
+          受験者としてログイン（試験開始）
+        </button>
+      </form>
+
+      <!-- 管理者ログインフォーム -->
+      <form id="adminLoginForm" class="hidden p-6 sm:p-7 space-y-4">
+        <div>
+          <label for="loginAdminPass" class="block text-xs font-semibold text-slate-700 mb-1.5">
+            パスワード <span class="text-rose-600">*</span>
+          </label>
+          <input
+            id="loginAdminPass"
+            type="password"
+            placeholder="パスワードを入力"
+            autocomplete="current-password"
+            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-800 focus:ring-2 focus:ring-slate-800/20 transition"
+          />
+        </div>
+        <p id="adminLoginError" class="hidden text-xs font-medium text-rose-600"></p>
+        <button type="submit" class="w-full py-2.5 text-sm font-semibold rounded-xl bg-slate-800 text-white hover:bg-slate-900 shadow-sm transition">
+          管理者としてログイン
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 2. 管理者ページ ==================== -->
+  <div id="adminPage" class="hidden max-w-5xl mx-auto px-4 py-6 sm:px-6 sm:py-8">
+    <header class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 mb-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold mb-2">
+            <span>管理者画面</span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">受験結果管理ダッシュボード</h1>
+          <p class="text-sm text-slate-600 mt-1">提出された受験者の成績一覧・Excel出力を行えます。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="exportAllExcelBtn" type="button" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition">
+            全受験結果をExcel出力
+          </button>
+          <button id="adminLogoutBtn" type="button" class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+            ログアウト
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-800">提出履歴一覧（<span id="submissionCount">0</span>件）</h2>
+        <button id="clearSubmissionsBtn" type="button" class="text-xs font-medium text-rose-600 hover:text-rose-700">
+          履歴をすべて削除
+        </button>
+      </div>
+      <div id="adminSubmissionsContainer" class="overflow-x-auto"></div>
+    </main>
+  </div>
+
+  <!-- ==================== 3. テスト画面（受験者ページ） ==================== -->
+  <div id="testPage" class="hidden max-w-4xl mx-auto px-4 py-6 sm:px-6 sm:py-8">
+    <!-- Header -->
+    <header class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 mb-5">
+      <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">漢字・読みがなテスト</h1>
+          <p class="text-sm text-slate-600 mt-1">
+            1. 以下の文章の下線部分の、漢字には読みがなを、ひらがなは文脈に合う漢字に直しなさい。
+          </p>
+        </div>
+        <button id="examineeLogoutBtn" type="button" class="self-start px-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition shrink-0">
+          ログアウト
+        </button>
+      </div>
+
+      <!-- Examinee Info -->
+      <div class="mt-4 pt-4 border-t border-slate-100">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+          <label for="examineeName" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 shrink-0">
+            <span>氏名</span>
+            <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-200">必須</span>
+          </label>
+          <input
+            id="examineeName"
+            type="text"
+            placeholder="例：山田 太郎"
+            autocomplete="name"
+            class="w-full sm:max-w-xs px-3.5 py-2 text-sm rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"
+          />
+          <span id="nameErrorMsg" class="hidden text-xs font-medium text-rose-600">※ 提出前に氏名を入力してください</span>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="mt-4 pt-4 border-t border-slate-100">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-600 mb-1.5">
+          <span id="progressLabel">回答状況: 0 / 19 問</span>
+          <span id="progressPercent" class="tabular-nums text-indigo-600 font-semibold">0%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div id="progressBar" class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Passage View -->
+    <main id="passageView" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-8">
+      <div id="passageContainer" class="space-y-6 text-[15px] sm:text-base leading-[2.45] text-slate-800"></div>
+    </main>
+
+    <!-- Bottom Action Bar -->
+    <div class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 px-1">
+      <p>※ 読みがなはひらがな（カタカナも可）で入力してください。Enterキーで次の空欄へ移動できます。</p>
+      <button id="gradeBtn" type="button" class="w-full sm:w-auto px-5 py-2.5 text-sm font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition">
+        提出する
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 4. 試験お疲れ様でしたページ ==================== -->
+  <div id="completePage" class="hidden min-h-screen flex items-center justify-center px-4 py-10">
+    <div class="w-full max-w-lg bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 text-center">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-2xl font-bold mb-4">
+        ✓
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">試験お疲れ様でした。</h1>
+      <p class="text-sm text-slate-600 mt-3 leading-relaxed">
+        ご回答の提出およびExcelファイルの保存が完了いたしました。<br />
+        本日は最後まで取り組んでいただき、誠にありがとうございました。
+      </p>
+
+      <div class="mt-6 bg-slate-50 border border-slate-200 rounded-xl p-4 text-left text-xs sm:text-sm space-y-1.5">
+        <div class="flex justify-between">
+          <span class="text-slate-500">氏名</span>
+          <span id="completeExamineeName" class="font-semibold text-slate-800">-</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-500">提出日時</span>
+          <span id="completeSubmittedAt" class="font-semibold text-slate-800">-</span>
+        </div>
+      </div>
+
+      <div class="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
+        <button id="completeBackToLoginBtn" type="button" class="w-full sm:w-auto px-5 py-2.5 text-sm font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition">
+          ログイン画面に戻る
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg transition-opacity duration-200"></div>
+
+  <script>
+    const ADMIN_PASSWORD = "0225963880";
+    const STORAGE_KEY = "kanji_test_submissions_v1";
+
+    const QUESTIONS = [
+      { id: 1, prompt: "ぎょうかいどうこう", type: "kanji", answers: ["業界動向"] },
+      { id: 2, prompt: "ほうわ", type: "kanji", answers: ["飽和"] },
+      { id: 3, prompt: "凌駕", type: "reading", answers: ["りょうが"] },
+      { id: 4, prompt: "けんちょ", type: "kanji", answers: ["顕著"] },
+      { id: 5, prompt: "牽引", type: "reading", answers: ["けんいん"] },
+      { id: 6, prompt: "たようか", type: "kanji", answers: ["多様化"] },
+      { id: 7, prompt: "推移", type: "reading", answers: ["すいい"] },
+      { id: 8, prompt: "しゅうえきせい", type: "kanji", answers: ["収益性"] },
+      { id: 9, prompt: "倍増", type: "reading", answers: ["ばいぞう"] },
+      { id: 10, prompt: "きゅうかくたい", type: "kanji", answers: ["急拡大"] },
+      { id: 11, prompt: "こべつか", type: "kanji", answers: ["個別化"] },
+      { id: 12, prompt: "合致", type: "reading", answers: ["がっち"] },
+      { id: 13, prompt: "はんろ", type: "kanji", answers: ["販路"] },
+      { id: 14, prompt: "きそん", type: "kanji", answers: ["既存"] },
+      { id: 15, prompt: "ていき", type: "kanji", answers: ["定期"] },
+      { id: 16, prompt: "かせんか", type: "kanji", answers: ["寡占化"] },
+      { id: 17, prompt: "逼迫", type: "reading", answers: ["ひっぱく"] },
+      { id: 18, prompt: "ぜいじゃく", type: "kanji", answers: ["脆弱", "ぜい弱"] },
+      { id: 19, prompt: "独力", type: "reading", answers: ["どくりょく"] }
+    ];
+
+    const PASSAGE_PARAGRAPHS = [
+      {
+        type: "heading",
+        segments: [
+          { text: "<" },
+          { qId: 1 },
+          { text: ">" }
+        ]
+      },
+      {
+        type: "body",
+        segments: [
+          { text: "◎栄養補助食品の多くは" },
+          { qId: 2 },
+          { text: "が懸念される一方、機能性表示領域は前例を" },
+          { qId: 3 },
+          { text: "伸びを示している。" },
+          { qId: 4 },
+          { text: "な人口構造の変化を背景に、健康関連サービスが全体を" },
+          { qId: 5 },
+          { text: "し、生活習慣の" },
+          { qId: 6 },
+          { text: "に伴って市場は堅調な" },
+          { qId: 7 },
+          { text: "をたどっている。" }
+        ]
+      },
+      {
+        type: "body",
+        segments: [
+          { text: "健康食品関連の" },
+          { qId: 8 },
+          { text: "を高める取り組みが進み、対象期間の5年間で約2" },
+          { qId: 9 },
+          { text: "という" },
+          { qId: 10 },
+          { text: "につながった。" }
+        ]
+      },
+      {
+        type: "body",
+        segments: [
+          { text: "◎相談履歴や検査値を活用した" },
+          { qId: 11 },
+          { text: "は、利用者の目的に" },
+          { qId: 12 },
+          { text: "しやすい。" },
+          { qId: 13 },
+          { text: "を広げるため、Mクリニックは" },
+          { qId: 14 },
+          { text: "向けの" },
+          { qId: 15 },
+          { text: "配送モデルを構築した。" }
+        ]
+      },
+      {
+        type: "body",
+        segments: [
+          { text: "◎大手資本の参入による" },
+          { qId: 16 },
+          { text: "が進む中、優良区画は需給が" },
+          { qId: 17 },
+          { text: "しており、財務基盤が" },
+          { qId: 18 },
+          { text: "な体制のまま" },
+          { qId: 19 },
+          { text: "での出店には限界があると判断した。" }
+        ]
+      }
+    ];
+
+    const state = {
+      role: null,
+      examineeName: "",
+      userAnswers: {}
+    };
+
+    const qMap = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
+
+    function showPage(pageId) {
+      ["loginPage", "adminPage", "testPage", "completePage"].forEach(id => {
+        document.getElementById(id).classList.toggle("hidden", id !== pageId);
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function switchLoginTab(tab) {
+      const tabEx = document.getElementById("tabExamineeBtn");
+      const tabAd = document.getElementById("tabAdminBtn");
+      const formEx = document.getElementById("examineeLoginForm");
+      const formAd = document.getElementById("adminLoginForm");
+
+      document.getElementById("examineeLoginError").classList.add("hidden");
+      document.getElementById("adminLoginError").classList.add("hidden");
+
+      if (tab === "examinee") {
+        tabEx.className = "py-2 text-xs sm:text-sm font-semibold rounded-lg bg-white text-indigo-700 shadow-sm transition";
+        tabAd.className = "py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition";
+        formEx.classList.remove("hidden");
+        formAd.classList.add("hidden");
+      } else {
+        tabAd.className = "py-2 text-xs sm:text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition";
+        tabEx.className = "py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition";
+        formAd.classList.remove("hidden");
+        formEx.classList.add("hidden");
+      }
+    }
+
+    function normalizeAnswer(str, type) {
+      if (!str) return "";
+      let s = str.trim().replace(/[\s ]+/g, "");
+      if (type === "reading") {
+        s = s.replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+      }
+      return s;
+    }
+
+    function isCorrect(qId) {
+      const q = qMap[qId];
+      const userVal = normalizeAnswer(state.userAnswers[qId] || "", q.type);
+      if (!userVal) return false;
+      return q.answers.some(ans => normalizeAnswer(ans, q.type) === userVal);
+    }
+
+    function countAnswered() {
+      return QUESTIONS.filter(q => (state.userAnswers[q.id] || "").trim().length > 0).length;
+    }
+
+    function updateProgress() {
+      const answered = countAnswered();
+      const total = QUESTIONS.length;
+      const pct = Math.round((answered / total) * 100);
+      document.getElementById("progressLabel").textContent = `回答状況: ${answered} / ${total} 問`;
+      document.getElementById("progressPercent").textContent = `${pct}%`;
+      document.getElementById("progressBar").style.width = `${pct}%`;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.remove("hidden");
+      setTimeout(() => {
+        toast.classList.add("hidden");
+      }, 2800);
+    }
+
+    function getSubmissions() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveSubmissionRecord(record) {
+      const list = getSubmissions();
+      list.unshift(record);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      } catch (e) {
+        // ignore storage quota errors
+      }
+    }
+
+    function exportSingleExcel(data) {
+      if (typeof XLSX === "undefined") {
+        showToast("Excel出力ライブラリの読み込みに失敗しました");
+        return;
+      }
+
+      const rows = [
+        ["漢字・読みがなテスト 採点結果"],
+        ["氏名", data.examineeName],
+        ["提出日時", data.submittedAt],
+        ["得点", `${data.score} / ${data.total} 問`],
+        ["正答率", `${data.pct}%`],
+        [],
+        ["問題番号", "問題", "出題種別", "あなたの回答", "正答", "判定"]
+      ];
+
+      data.details.forEach(item => {
+        rows.push([
+          item.id,
+          item.prompt,
+          item.typeLabel,
+          item.userAns,
+          item.correctAns,
+          item.ok ? "正解" : "不正解"
+        ]);
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws["!cols"] = [
+        { wch: 10 },
+        { wch: 22 },
+        { wch: 14 },
+        { wch: 22 },
+        { wch: 22 },
+        { wch: 10 }
+      ];
+
+      XLSX.utils.book_append_sheet(wb, ws, "採点結果");
+
+      const safeName = data.examineeName.replace(/[\\/:*?"<>|]/g, "_");
+      const filename = `漢字テスト結果_${safeName}_${data.dateStamp}.xlsx`;
+      XLSX.writeFile(wb, filename);
+    }
+
+    function createAndSaveSubmission() {
+      const nameText = state.examineeName || document.getElementById("examineeName").value.trim() || "未記入";
+      const score = QUESTIONS.filter(q => isCorrect(q.id)).length;
+      const total = QUESTIONS.length;
+      const pct = Math.round((score / total) * 100);
+
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      const hh = String(now.getHours()).padStart(2, "0");
+      const min = String(now.getMinutes()).padStart(2, "0");
+      const submittedAt = `${yyyy}/${mm}/${dd} ${hh}:${min}`;
+
+      const details = QUESTIONS.map(q => ({
+        id: q.id,
+        prompt: q.prompt,
+        typeLabel: q.type === "kanji" ? "漢字に変換" : "読みがな",
+        userAns: (state.userAnswers[q.id] || "").trim() || "未回答",
+        correctAns: q.answers.join(" / "),
+        ok: isCorrect(q.id)
+      }));
+
+      const record = {
+        examineeName: nameText,
+        submittedAt,
+        dateStamp: `${yyyy}${mm}${dd}`,
+        score,
+        total,
+        pct,
+        details
+      };
+
+      saveSubmissionRecord(record);
+      exportSingleExcel(record);
+      return record;
+    }
+
+    function exportAllSubmissionsToExcel() {
+      const list = getSubmissions();
+      if (list.length === 0) {
+        showToast("出力できる受験結果がありません");
+        return;
+      }
+
+      const summaryRows = [
+        ["氏名", "提出日時", "得点", "満点", "正答率(%)", ...QUESTIONS.map(q => `問${q.id}(${q.prompt})`)]
+      ];
+
+      list.forEach(rec => {
+        const ansCols = QUESTIONS.map(q => {
+          const d = rec.details.find(item => item.id === q.id);
+          return d ? `${d.userAns} (${d.ok ? "○" : "×"})` : "";
+        });
+        summaryRows.push([
+          rec.examineeName,
+          rec.submittedAt,
+          rec.score,
+          rec.total,
+          rec.pct,
+          ...ansCols
+        ]);
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(summaryRows);
+      XLSX.utils.book_append_sheet(wb, ws, "全受験者一覧");
+
+      const now = new Date();
+      const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+      XLSX.writeFile(wb, `全受験者成績一覧_${stamp}.xlsx`);
+      showToast("全受験結果をExcel出力しました");
+    }
+
+    function renderAdminDashboard() {
+      const list = getSubmissions();
+      document.getElementById("submissionCount").textContent = list.length;
+      const container = document.getElementById("adminSubmissionsContainer");
+
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="p-10 text-center text-sm text-slate-500">
+            まだ提出された受験結果はありません。
+          </div>
+        `;
+        return;
+      }
+
+      const table = document.createElement("table");
+      table.className = "w-full text-left border-collapse text-sm";
+      table.innerHTML = `
+        <thead>
+          <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+            <th class="py-3 px-4">氏名</th>
+            <th class="py-3 px-4">提出日時</th>
+            <th class="py-3 px-4">得点</th>
+            <th class="py-3 px-4">正答率</th>
+            <th class="py-3 px-4 text-right">操作</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100"></tbody>
+      `;
+
+      const tbody = table.querySelector("tbody");
+      list.forEach((rec, idx) => {
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-slate-50/70";
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(rec.examineeName)}</td>
+          <td class="py-3 px-4 text-xs text-slate-500">${escapeHtml(rec.submittedAt)}</td>
+          <td class="py-3 px-4 font-bold text-indigo-700">${rec.score} / ${rec.total}</td>
+          <td class="py-3 px-4 font-semibold text-slate-700">${rec.pct}%</td>
+          <td class="py-3 px-4 text-right">
+            <button type="button" data-idx="${idx}" class="dl-row-btn px-3 py-1.5 text-xs font-semibold rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition">
+              Excel保存
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      container.innerHTML = "";
+      container.appendChild(table);
+
+      container.querySelectorAll(".dl-row-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const rec = list[Number(btn.dataset.idx)];
+          if (rec) exportSingleExcel(rec);
+        });
+      });
+    }
+
+    function renderPassage() {
+      const container = document.getElementById("passageContainer");
+      container.innerHTML = "";
+
+      PASSAGE_PARAGRAPHS.forEach(para => {
+        const p = document.createElement("p");
+        p.className = para.type === "heading"
+          ? "bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-900 font-semibold"
+          : "text-slate-800";
+
+        para.segments.forEach(seg => {
+          if (seg.text !== undefined) {
+            p.appendChild(document.createTextNode(seg.text));
+          } else if (seg.qId !== undefined) {
+            const q = qMap[seg.qId];
+            const wrapper = document.createElement("span");
+            wrapper.className = "inline-flex items-baseline flex-wrap gap-1 mx-0.5";
+
+            const wordSpan = document.createElement("span");
+            wordSpan.className = "target-word";
+            wordSpan.textContent = q.prompt;
+            wrapper.appendChild(wordSpan);
+
+            const parenOpen = document.createElement("span");
+            parenOpen.className = "text-slate-500 text-sm";
+            parenOpen.textContent = "（";
+            wrapper.appendChild(parenOpen);
+
+            const numBadge = document.createElement("span");
+            numBadge.className = "text-[11px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded select-none";
+            numBadge.textContent = q.id;
+            wrapper.appendChild(numBadge);
+
+            const input = document.createElement("input");
+            input.type = "text";
+            input.dataset.qid = q.id;
+            input.value = state.userAnswers[q.id] || "";
+            input.placeholder = q.type === "kanji" ? "漢字" : "よみ";
+            input.autocomplete = "off";
+            input.className = "inline-answer-input px-2 py-0.5 text-sm sm:text-base rounded-lg border border-slate-300 bg-white text-slate-900 focus:border-indigo-500 leading-normal";
+
+            input.addEventListener("input", (e) => {
+              state.userAnswers[q.id] = e.target.value;
+              updateProgress();
+            });
+
+            input.addEventListener("keydown", (e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                const next = container.querySelector(`input[data-qid="${q.id + 1}"]`);
+                if (next) next.focus();
+              }
+            });
+
+            wrapper.appendChild(input);
+
+            const parenClose = document.createElement("span");
+            parenClose.className = "text-slate-500 text-sm";
+            parenClose.textContent = "）";
+            wrapper.appendChild(parenClose);
+
+            p.appendChild(wrapper);
+          }
+        });
+
+        container.appendChild(p);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function submitTest() {
+      const nameInput = document.getElementById("examineeName");
+      const nameError = document.getElementById("nameErrorMsg");
+      const trimmedName = nameInput.value.trim();
+
+      if (!trimmedName) {
+        nameError.classList.remove("hidden");
+        nameInput.classList.add("border-rose-400", "bg-rose-50/40");
+        nameInput.focus();
+        nameInput.scrollIntoView({ behavior: "smooth", block: "center" });
+        showToast("氏名を入力してください");
+        return;
+      }
+
+      nameError.classList.add("hidden");
+      nameInput.classList.remove("border-rose-400", "bg-rose-50/40");
+      state.examineeName = trimmedName;
+
+      const record = createAndSaveSubmission();
+
+      document.getElementById("completeExamineeName").textContent = record.examineeName;
+      document.getElementById("completeSubmittedAt").textContent = record.submittedAt;
+
+      showPage("completePage");
+    }
+
+    function navigateToTestPage() {
+      renderPassage();
+      updateProgress();
+      showPage("testPage");
+    }
+
+    function logout() {
+      state.role = null;
+      state.examineeName = "";
+      state.userAnswers = {};
+      document.getElementById("loginExamineeName").value = "";
+      document.getElementById("loginAdminPass").value = "";
+      showPage("loginPage");
+      showToast("ログアウトしました");
+    }
+
+    // Login tab events
+    document.getElementById("tabExamineeBtn").addEventListener("click", () => switchLoginTab("examinee"));
+    document.getElementById("tabAdminBtn").addEventListener("click", () => switchLoginTab("admin"));
+
+    // Examinee login submit
+    document.getElementById("examineeLoginForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const nameVal = document.getElementById("loginExamineeName").value.trim();
+      const errEl = document.getElementById("examineeLoginError");
+
+      if (!nameVal) {
+        errEl.textContent = "※ 氏名を入力してください。";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      errEl.classList.add("hidden");
+      state.role = "examinee";
+      state.examineeName = nameVal;
+      state.userAnswers = {};
+
+      document.getElementById("examineeName").value = nameVal;
+
+      navigateToTestPage();
+    });
+
+    // Admin login submit
+    document.getElementById("adminLoginForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const passVal = document.getElementById("loginAdminPass").value;
+      const errEl = document.getElementById("adminLoginError");
+
+      if (passVal !== ADMIN_PASSWORD) {
+        errEl.textContent = "※ パスワードが正しくありません。";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      errEl.classList.add("hidden");
+      state.role = "admin";
+      renderAdminDashboard();
+      showPage("adminPage");
+    });
+
+    // Test & Complete events
+    document.getElementById("examineeName").addEventListener("input", (e) => {
+      state.examineeName = e.target.value;
+      if (e.target.value.trim()) {
+        document.getElementById("nameErrorMsg").classList.add("hidden");
+        e.target.classList.remove("border-rose-400", "bg-rose-50/40");
+      }
+    });
+
+    document.getElementById("gradeBtn").addEventListener("click", submitTest);
+    document.getElementById("completeBackToLoginBtn").addEventListener("click", logout);
+
+    // Admin & Logout events
+    document.getElementById("exportAllExcelBtn").addEventListener("click", exportAllSubmissionsToExcel);
+    document.getElementById("clearSubmissionsBtn").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      renderAdminDashboard();
+      showToast("提出履歴を削除しました");
+    });
+    document.getElementById("adminLogoutBtn").addEventListener("click", logout);
+    document.getElementById("examineeLogoutBtn").addEventListener("click", logout);
+
+    // Init
+    window.addEventListener("load", () => {
+      showPage("loginPage");
+    });
+  </script>
+</body>
+</html>
